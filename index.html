@@ -17,8 +17,10 @@
 <div class="panel"><h1>3D-familiescene</h1><p>En stiliseret 3D-fortolkning af fotoet. Træk for at dreje scenen, scroll for at zoome, og højreklik/træk for at flytte kameraet.</p><button id="reset">Nulstil visning</button></div>
 <div class="hint">Træk for at dreje · Scroll for at zoome</div>
 <canvas id="scene"></canvas>
+<div id="error" style="display:none;position:fixed;left:16px;right:16px;bottom:64px;padding:12px 14px;border-radius:12px;background:#fff;color:#8b1e1e;font-size:13px;z-index:5">3D-visningen kunne ikke indlæses. Kontrollér internetforbindelsen, og genindlæs siden.</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import * as THREE from 'three';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 
 const canvas=document.querySelector('#scene');
@@ -29,8 +31,8 @@ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
 const scene=new THREE.Scene(); scene.background=new THREE.Color('#d9d5ce');
-const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100); camera.position.set(0,5.1,11.8);
-const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,2.1,0); controls.enableDamping=true; controls.minDistance=6; controls.maxDistance=20; controls.maxPolarAngle=Math.PI*.49;
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100); camera.position.set(0,6.0,18.5);
+const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,2.0,0); controls.enableDamping=true; controls.minDistance=6; controls.maxDistance=20; controls.maxPolarAngle=Math.PI*.49;
 scene.add(new THREE.HemisphereLight(0xfff4e5,0x59606b,2.0));
 const key=new THREE.DirectionalLight(0xffe6c8,3.0); key.position.set(-4,8,6); key.castShadow=true; key.shadow.mapSize.set(2048,2048); scene.add(key);
 const fill=new THREE.DirectionalLight(0xc9dcff,1.25); fill.position.set(5,5,-4); scene.add(fill);
@@ -110,6 +112,8 @@ const green=mat('#526d45');for(let i=0;i<5;i++){const leaf=sphere(scene,green,4.
 const warm=new THREE.PointLight(0xffd9b1,30,10);warm.position.set(-3,5,4);scene.add(warm);
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)} animate();
 function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
-document.querySelector('#reset').addEventListener('click',()=>{camera.position.set(0,5.1,11.8);controls.target.set(0,2.1,0);controls.update()});
+document.querySelector('#reset').addEventListener('click',()=>{camera.position.set(0,6.0,18.5);controls.target.set(0,2.0,0);controls.update()});
+window.addEventListener('error',(e)=>{if(e.message||e.error)document.querySelector('#error').style.display='block'});
+window.addEventListener('unhandledrejection',()=>{document.querySelector('#error').style.display='block'});
 </script>
 </body></html>
