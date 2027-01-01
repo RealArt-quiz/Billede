@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Interaktiv 3D-familiescene</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#d9d5ce;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+  #scene{width:100%;height:100%;display:block}
+  .panel{position:fixed;left:16px;top:16px;max-width:320px;padding:14px 16px;border-radius:14px;background:#ffffffdf;backdrop-filter:blur(8px);box-shadow:0 5px 24px #0002;color:#292724}
+  .panel h1{font-size:16px;margin:0 0 6px}.panel p{font-size:13px;line-height:1.45;margin:0}
+  .hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);padding:9px 14px;border-radius:20px;background:#ffffffdf;color:#333;font-size:12px;white-space:nowrap}
+  button{margin-top:10px;border:0;border-radius:8px;padding:8px 11px;background:#343b42;color:white;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="panel"><h1>3D-familiescene</h1><p>En stiliseret 3D-fortolkning af fotoet. Træk for at dreje scenen, scroll for at zoome, og højreklik/træk for at flytte kameraet.</p><button id="reset">Nulstil visning</button></div>
+<div class="hint">Træk for at dreje · Scroll for at zoome</div>
+<canvas id="scene"></canvas>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+
+const canvas=document.querySelector('#scene');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15;
+const scene=new THREE.Scene(); scene.background=new THREE.Color('#d9d5ce');
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100); camera.position.set(0,5.1,11.8);
+const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,2.1,0); controls.enableDamping=true; controls.minDistance=6; controls.maxDistance=20; controls.maxPolarAngle=Math.PI*.49;
+scene.add(new THREE.HemisphereLight(0xfff4e5,0x59606b,2.0));
+const key=new THREE.DirectionalLight(0xffe6c8,3.0); key.position.set(-4,8,6); key.castShadow=true; key.shadow.mapSize.set(2048,2048); scene.add(key);
+const fill=new THREE.DirectionalLight(0xc9dcff,1.25); fill.position.set(5,5,-4); scene.add(fill);
+const mat=(color,rough=.85)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+const skin=mat('#efc19c'), skin2=mat('#dca77f'), dark=mat('#30251f'), hairGold=mat('#d6a45a'), hairLight=mat('#e9c27a'), hairBrown=mat('#8a5a35');
+function mesh(g,m,parent,x=0,y=0,z=0){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function sphere(parent,m,x,y,z,sx,sy,sz){const o=mesh(new THREE.SphereGeometry(1,24,18),m,parent,x,y,z);o.scale.set(sx,sy,sz);return o}
+function box(parent,m,x,y,z,sx,sy,sz,r=0){const o=mesh(new THREE.BoxGeometry(sx,sy,sz),m,parent,x,y,z);o.rotation.y=r;return o}
+function limb(parent,m,a,b,r1,r2){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=new THREE.Vector3().subVectors(B,A);const o=mesh(new THREE.CylinderGeometry(r2,r1,d.length(),16),m,parent);o.position.copy(A).add(B).multiplyScalar(.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o}
+// floor and sofa
+const floor=mesh(new THREE.PlaneGeometry(200,200),mat('#bcb7af'),scene,0,-.08,0);floor.rotation.x=-Math.PI/2;
+const sofa=mat('#30343a'), sofaEdge=mat('#24282d'), cushion=mat('#555960');
+box(scene,sofa,0,1.55,-.75,8.9,2.6,.65); box(scene,sofaEdge,0,.45,-.35,8.9,.45,1.35);
+box(scene,sofa,0,2.65,-.42,8.9,.35,1.2);
+for(let x of [-4.25,4.25]) box(scene,sofaEdge,x,1.55,.0,.42,2.5,1.6);
+for(let x of [-3.1,-1.05,1.05,3.1]) box(scene,cushion,x,.72,.15,1.85,.22,1.05);
+// pillows
+const pillow=mat('#c6b8a5');
+for(const [x,z,r] of [[-3.65,-.1,-.2],[3.65,-.08,.22]]){const p=box(scene,pillow,x,2.0,-.12,1.0,.38,.9,r);p.rotation.z=.12;}
+
+function makeGirl(x,scale,shirtColor,hairColor,skirtColor,style=0){
+ const g=new THREE.Group();scene.add(g);g.position.set(x,0,0);g.scale.setScalar(scale);
+ const shirt=mat(shirtColor), skirt=mat(skirtColor), hair=mat(hairColor), tights=mat(style===0?'#eee8df':'#44434a'), shoes=mat('#ddd4c6');
+ // seated torso, skirt and legs
+ sphere(g,shirt,0,1.85,0,.56,.72,.42);
+ const sk=mesh(new THREE.CylinderGeometry(.42,.72,.65,24),skirt,g,0,1.12,.05);sk.rotation.z=.02;
+ // legs angle toward camera
+ limb(g,tights,[-.27,1.0,.1],[-.43,.28,.8],.23,.17); limb(g,tights,[.25,1.0,.1],[.48,.25,.85],.23,.17);
+ sphere(g,shoes,-.43,.22,.85,.23,.12,.33);sphere(g,shoes,.48,.2,.9,.23,.12,.33);
+ // neck and head
+ limb(g,skin,[0,2.25,0],[0,2.55,0],.16,.16);
+ sphere(g,skin,0,2.92,.02,.48,.57,.43);
+ // hair cap and back hair
+ sphere(g,hair,0,3.16,-.08,.51,.48,.46);
+ sphere(g,hair,0,2.88,-.31,.48,.53,.2);
+ if(style===0){sphere(g,hair,0,3.0,.34,.49,.18,.18);box(g,hair,0,3.27,.34,.82,.16,.12);}
+ if(style===1){sphere(g,hair,-.43,2.75,-.02,.18,.62,.23);sphere(g,hair,.43,2.75,-.02,.18,.62,.23);}
+ if(style===2){sphere(g,hair,-.35,2.9,-.15,.22,.68,.22);sphere(g,hair,.35,2.9,-.15,.22,.68,.22);}
+ if(style===3){sphere(g,hair,-.45,2.85,-.03,.22,.65,.25);sphere(g,hair,.45,2.85,-.03,.22,.65,.25);}
+ // face features
+ const eye=mat('#332b27'), white=mat('#fffaf1'), mouth=mat('#9a5147');
+ for(const ex of [-.18,.18]){sphere(g,white,ex,2.98,.405,.075,.09,.035);sphere(g,eye,ex,2.98,.438,.035,.05,.02);}
+ sphere(g,skin,-.29,2.82,.35,.09,.055,.035);sphere(g,skin,.29,2.82,.35,.09,.055,.035);
+ sphere(g,mouth,0,2.72,.405,.12,.035,.025);
+ // arms relaxed toward lap
+ limb(g,shirt,[-.43,2.1,0],[-.62,1.55,.35],.19,.15);limb(g,skin,[-.62,1.55,.35],[-.25,1.35,.55],.13,.11);
+ limb(g,shirt,[.43,2.1,0],[.62,1.62,.35],.19,.15);limb(g,skin,[.62,1.62,.35],[.25,1.4,.58],.13,.11);
+ sphere(g,skin,-.23,1.34,.57,.15,.11,.13);sphere(g,skin,.23,1.39,.6,.15,.11,.13);
+ return g;
+}
+// four seated sisters
+makeGirl(-3.05,.93,'#718ca2','#e4c078','#777e89',0);
+makeGirl(-1.05,.96,'#34445c','#b9824c','#8b3941',1);
+makeGirl(1.05,1.04,'#b7a18a','#c99558','#b3a18d',2);
+makeGirl(3.05,1.02,'#35465b','#d9ad70','#9a4a50',3);
+// cat sitting across right girl's lap
+const cat=new THREE.Group();scene.add(cat);cat.position.set(2.65,0,.85);
+const black=mat('#17191c'), whiteCat=mat('#f2eee7');
+sphere(cat,black,0,1.2,0,.48,.65,.36);sphere(cat,black,0,1.72,.02,.4,.38,.34);
+// white chest and muzzle
+sphere(cat,whiteCat,-.02,1.22,.31,.28,.42,.13);sphere(cat,whiteCat,.03,1.62,.32,.23,.15,.1);
+// ears
+for(const x of [-.27,.27]){const e=mesh(new THREE.ConeGeometry(.16,.38,4),black,cat,x,2.02,.0);e.rotation.z=x<0?-.22:.22;}
+// eyes, nose
+for(const x of [-.14,.14])sphere(cat,mat('#d5c77a'),x,1.78,.31,.045,.055,.025);
+sphere(cat,mat('#9b6b69'),0,1.57,.42,.045,.035,.025);
+// paws and tail
+for(const x of [-.28,.28])sphere(cat,black,x,.72,.15,.16,.25,.17);
+const tail=mesh(new THREE.TorusGeometry(.38,.09,10,24,Math.PI*1.35),black,cat,.35,1.05,-.2);tail.rotation.y=1.2;tail.rotation.z=-.4;
+// soft backdrop wall
+const wall=mesh(new THREE.PlaneGeometry(12,7),mat('#ded8cf'),scene,0,3.5,-1.25);wall.receiveShadow=true;
+// simple side table and plant
+const wood=mat('#5a4638');box(scene,wood,4.85,1.1,-.35,.8,.18,.8);limb(scene,wood,[4.55,1.0,-.35],[4.55,.1,-.35],.06,.06);limb(scene,wood,[5.15,1.0,-.35],[5.15,.1,-.35],.06,.06);
+const pot=mat('#6a6259');mesh(new THREE.CylinderGeometry(.25,.2,.38,20),pot,scene,4.85,1.38,-.35);
+const green=mat('#526d45');for(let i=0;i<5;i++){const leaf=sphere(scene,green,4.85+(Math.sin(i*1.4)*.23),1.85+(i%2)*.12,-.35+(Math.cos(i*1.4)*.18),.1,.35,.1);leaf.rotation.z=(i-2)*.35;}
+// lighting helper accents
+const warm=new THREE.PointLight(0xffd9b1,30,10);warm.position.set(-3,5,4);scene.add(warm);
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)} animate();
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}addEventListener('resize',resize);
+document.querySelector('#reset').addEventListener('click',()=>{camera.position.set(0,5.1,11.8);controls.target.set(0,2.1,0);controls.update()});
+</script>
+</body></html>
